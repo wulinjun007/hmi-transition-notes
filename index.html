@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>座舱里的状态切换与反馈 — 一名游戏交互设计师的 HMI 转型笔记</title>
+<meta name="description" content="游戏交互设计师转型汽车座舱 HMI 的方法论、AI 工作流、20 条转型风险与 20 个思维模型。">
+<style>
+/* SECTION: tokens */
+:root{
+  --bg:#0a0c10;
+  --bg-2:#0f131a;
+  --panel:#141a24;
+  --panel-2:#1a2230;
+  --line:rgba(255,255,255,.08);
+  --line-2:rgba(255,255,255,.14);
+  --txt:#eef2f7;
+  --txt-2:#aab4c2;
+  --txt-3:#6b7686;
+  --blue:#3b82f6;
+  --blue-2:#60a5fa;
+  --cyan:#22d3ee;
+  --amber:#f5a524;
+  --green:#34d399;
+  --red:#f87171;
+  --violet:#a78bfa;
+  --radius:18px;
+  --maxw:1120px;
+  --spring:cubic-bezier(.22,1,.36,1);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Segoe UI","Microsoft YaHei",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--txt);
+  font-family:var(--font);font-size:16px;line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:clip;
+}
+img{max-width:100%;display:block}
+a{color:var(--blue-2);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+h1,h2,h3{font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--txt-3);font-weight:600}
+.muted{color:var(--txt-2)}
+.dim{color:var(--txt-3)}
+.tag{display:inline-block;font-size:12px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;color:var(--txt-2);background:rgba(255,255,255,.02)}
+.tag.blue{color:var(--blue-2);border-color:rgba(96,165,250,.4)}
+.tag.amber{color:var(--amber);border-color:rgba(245,165,36,.4)}
+.tag.green{color:var(--green);border-color:rgba(52,211,153,.4)}
+.tag.violet{color:var(--violet);border-color:rgba(167,139,250,.4)}
+/* SECTION: nav */
+nav{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:saturate(160%) blur(18px);
+  background:rgba(10,12,16,.72);
+  border-bottom:1px solid var(--line);
+}
+.nav-inner{display:flex;align-items:center;gap:18px;height:56px}
+.brand{font-weight:600;font-size:15px;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 12px var(--blue)}
+.nav-links{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.nav-links a{color:var(--txt-2);font-size:13.5px;padding:7px 11px;border-radius:9px;transition:background .2s,color .2s}
+.nav-links a:hover{background:rgba(255,255,255,.06);color:var(--txt);text-decoration:none}
+/* SECTION: hero */
+.hero{position:relative;padding:72px 0 56px;overflow:hidden}
+.hero-glow{position:absolute;inset:0;background:
+  radial-gradient(720px 360px at 78% -8%,rgba(59,130,246,.22),transparent 60%),
+  radial-gradient(520px 300px at 8% 12%,rgba(34,211,238,.10),transparent 60%);
+  pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center;position:relative}
+.hero h1{font-size:clamp(30px,4.6vw,52px);margin:14px 0 18px}
+.hero h1 .hl{color:var(--blue-2)}
+.hero p.lead{font-size:17px;color:var(--txt-2);max-width:34em;margin:0 0 22px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:12px;font-size:14.5px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:transform .3s var(--spring),background .2s,border-color .2s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{background:var(--blue-2);text-decoration:none}
+.btn-ghost{background:transparent;color:var(--txt);border-color:var(--line-2)}
+.btn-ghost:hover{background:rgba(255,255,255,.05);text-decoration:none}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero-fig{position:relative;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line-2);aspect-ratio:4/3;background:var(--panel)}
+.hero-fig img{width:100%;height:100%;object-fit:cover}
+.fig-cap{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;font-size:12px;color:var(--txt-2);background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.fig-cap b{color:var(--txt);font-weight:600}
+/* SECTION: section shell */
+section.block{padding:64px 0;border-top:1px solid var(--line)}
+.sec-head{max-width:44em;margin-bottom:34px}
+.sec-head h2{font-size:clamp(24px,3.2vw,34px);margin:12px 0 12px}
+.sec-head p{color:var(--txt-2);font-size:16px;margin:0}
+.sec-num{font-size:13px;color:var(--blue-2);font-weight:600;letter-spacing:.1em}
+/* SECTION: workflow (AI loop) */
+.loop{display:grid;grid-template-columns:1fr;gap:22px}
+.loop-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+.loop-card h3{margin:0 0 8px;font-size:18px}
+.loop-card p{margin:0;color:var(--txt-2);font-size:14.5px}
+.loop-svg{background:var(--bg-2);border:1px solid var(--line);border-radius:var(--radius);padding:18px;overflow-x:auto}
+.loop-svg svg{min-width:680px;width:100%;height:auto;display:block}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+.compare .c{border-radius:var(--radius);padding:20px;border:1px solid var(--line)}
+.compare .c.low{background:rgba(248,113,113,.05);border-color:rgba(248,113,113,.2)}
+.compare .c.high{background:rgba(52,211,153,.05);border-color:rgba(52,211,153,.2)}
+.compare h4{margin:0 0 10px;font-size:15px}
+.compare ul{margin:0;padding-left:18px;color:var(--txt-2);font-size:14px}
+.compare li{margin:6px 0}
+/* SECTION: first principles (accordion) */
+.acc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+.acc + .acc{margin-top:10px}
+.acc-head{display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;user-select:none}
+.acc-head:hover{background:rgba(255,255,255,.03)}
+.acc-q{font-weight:600;font-size:15.5px;flex:1}
+.acc-idx{font-size:12px;color:var(--blue-2);font-weight:700;font-variant-numeric:tabular-nums}
+.acc-arrow{transition:transform .3s var(--spring);color:var(--txt-3)}
+.acc.open .acc-arrow{transform:rotate(90deg)}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .4s var(--spring)}
+.acc.open .acc-body{max-height:420px}
+.acc-body-inner{padding:0 18px 18px;color:var(--txt-2);font-size:14.5px}
+.acc-body-inner .ans{color:var(--txt)}
+/* SECTION: risks */
+.risk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.risk{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;transition:border-color .2s,transform .3s var(--spring)}
+.risk:hover{border-color:var(--line-2);transform:translateY(-2px)}
+.risk-top{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.risk-no{font-size:12px;color:var(--txt-3);font-variant-numeric:tabular-nums;font-weight:700}
+.risk h4{margin:0;font-size:15px;flex:1}
+.risk p{margin:0 0 10px;color:var(--txt-2);font-size:13.5px}
+.risk .fix{font-size:13px;color:var(--green);background:rgba(52,211,153,.07);border-left:2px solid var(--green);padding:8px 12px;border-radius:0 8px 8px 0}
+.risk .fix b{color:var(--green);font-weight:600}
+/* SECTION: models */
+.model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.model{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px;cursor:pointer;transition:border-color .2s,background .2s}
+.model:hover{border-color:var(--line-2);background:var(--panel-2)}
+.model.active{border-color:var(--blue);background:rgba(59,130,246,.08)}
+.model h4{margin:0 0 6px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.model .cat{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.05);color:var(--txt-3)}
+.model p{margin:0;font-size:12.5px;color:var(--txt-3);line-height:1.55}
+.model-detail{margin-top:16px;background:var(--bg-2);border:1px solid var(--line);border-radius:14px;padding:20px;min-height:88px}
+.model-detail h3{margin:0 0 8px;font-size:17px}
+.model-detail .md-apply{color:var(--txt-2);font-size:14px;margin:8px 0 0}
+.model-detail .md-apply b{color:var(--cyan);font-weight:600}
+/* SECTION: portfolio */
+.works{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.work{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;transition:transform .3s var(--spring),border-color .2s}
+.work:hover{transform:translateY(-3px);border-color:var(--line-2)}
+.work-fig{aspect-ratio:16/10;overflow:hidden;background:var(--bg-2);position:relative}
+.work-fig img{width:100%;height:100%;object-fit:cover;transition:transform .5s var(--spring)}
+.work:hover .work-fig img{transform:scale(1.04)}
+.work-body{padding:18px}
+.work-body h4{margin:0 0 6px;font-size:16px}
+.work-body p{margin:0 0 12px;color:var(--txt-2);font-size:13.5px}
+.work-tags{display:flex;flex-wrap:wrap;gap:6px}
+.work .note{font-size:12px;color:var(--txt-3);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+/* SECTION: cta */
+.cta{background:linear-gradient(180deg,rgba(59,130,246,.08),transparent);border:1px solid var(--line-2);border-radius:22px;padding:40px;text-align:center;position:relative;overflow:hidden}
+.cta h2{font-size:clamp(22px,3vw,30px);margin:10px 0 12px}
+.cta p{color:var(--txt-2);max-width:38em;margin:0 auto 24px}
+.cta .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+/* SECTION: footer */
+footer{padding:40px 0 56px;border-top:1px solid var(--line);color:var(--txt-3);font-size:13px}
+footer .fgrid{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between}
+footer .disc{max-width:40em;line-height:1.7}
+/* reveal */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s var(--spring),transform .7s var(--spring)}
+.reveal.in{opacity:1;transform:none}
+/* responsive */
+@media(max-width:860px){
+  .hero-grid{grid-template-columns:1fr;gap:28px}
+  .compare{grid-template-columns:1fr}
+  .nav-links{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none;transition:none}
+  *{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- SECTION: nav -->
+<nav>
+  <div class="wrap nav-inner">
+    <div class="brand"><span class="dot"></span>座舱 HMI 转型笔记</div>
+    <div class="nav-links">
+      <a href="#workflow">AI 工作流</a>
+      <a href="#principles">第一性原理</a>
+      <a href="#risks">20 条风险</a>
+      <a href="#models">思维模型</a>
+      <a href="#works">作品集</a>
+      <a href="#contact">联系</a>
+    </div>
+  </div>
+</nav>
+
+<!-- SECTION: hero -->
+<header class="hero">
+  <div class="hero-glow"></div>
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">HMI / 游戏交互 → 汽车座舱 · 转型记录</div>
+      <h1>如何在座舱场景里做<br><span class="hl">状态切换与反馈</span></h1>
+      <p class="lead">我做了 5 年游戏交互，2026 年起转向汽车座舱 HMI。这不是"换个行业画界面"，而是把游戏里练出来的交互逻辑、动效和 3D 表现，迁到一套有硬件约束、有安全红线、有量产流程的系统里。这个站点记录我转型的方法论、我用 AI 搭的工作流、踩过的 20 个坑，以及我用来判断决策的 20 个思维模型。</p>
+      <div class="hero-meta">
+        <span class="tag blue">游戏交互 5 年</span>
+        <span class="tag">目标：车企 HMI / 座舱</span>
+        <span class="tag amber">城市：成都 / 重庆</span>
+        <span class="tag green">状态：转型进行中</span>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#works">看我的案例 →</a>
+        <a class="btn btn-ghost" href="#workflow">我的 AI 工作流</a>
+      </div>
+    </div>
+    <figure class="hero-fig" style="margin:0">
+      <img data-image="https://agent.qianwen.com/service/37b293f4-9c45-41/a7761a0e6fcf7b302635bfd309af619b" alt="汽车座舱中控屏，显示导航、音乐与能耗信息" loading="eager">
+      <figcaption class="fig-cap"><b>座舱中控屏</b> · 导航 / 音乐 / 能耗三信息层叠，是状态切换的典型场景</figcaption>
+    </figure>
+  </div>
+</header>
+
+<!-- SECTION: workflow -->
+<section class="block" id="workflow">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01 · 方法论</div>
+      <h2>我不让 AI 写方案，我让 AI 当裁判</h2>
+      <p>普通用法是"给 AI 一个问题，等答案，然后相信答案"。我把它反过来：先定义"怎么判断答案是错的"，再让 AI 批量生成候选，自动验证，我只复盘失效模式。这是我转型期最值钱的一套工作流。</p>
+    </div>
+
+    <div class="loop-svg reveal">
+      <svg viewBox="0 0 760 300" role="img" aria-label="AI 验证闭环流程图">
+        <defs>
+          <marker id="arw" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+            <path d="M0,0 L9,4.5 L0,9 z" fill="#60a5fa"/>
+          </marker>
+        </defs>
+        <!-- nodes -->
+        <g font-family="inherit" font-size="13" fill="#eef2f7">
+          <rect x="20" y="120" width="150" height="60" rx="12" fill="#141a24" stroke="#3b82f6"/>
+          <text x="95" y="146" text-anchor="middle" font-weight="600">① 定义评价标准</text>
+          <text x="95" y="164" text-anchor="middle" fill="#aab4c2" font-size="11">认知负荷/误触/分心</text>
+
+          <rect x="220" y="120" width="150" height="60" rx="12" fill="#141a24" stroke="#22d3ee"/>
+          <text x="295" y="146" text-anchor="middle" font-weight="600">② 批量生成候选</text>
+          <text x="295" y="164" text-anchor="middle" fill="#aab4c2" font-size="11">AI 出 N 版方案</text>
+
+          <rect x="420" y="120" width="150" height="60" rx="12" fill="#141a24" stroke="#a78bfa"/>
+          <text x="495" y="146" text-anchor="middle" font-weight="600">③ 自动验证</text>
+          <text x="495" y="164" text-anchor="middle" fill="#aab4c2" font-size="11">对照标准打分</text>
+
+          <rect x="620" y="120" width="120" height="60" rx="12" fill="#141a24" stroke="#34d399"/>
+          <text x="680" y="146" text-anchor="middle" font-weight="600">④ 人工复盘</text>
+          <text x="680" y="164" text-anchor="middle" fill="#aab4c2" font-size="11">只看失效案例</text>
+        </g>
+        <!-- arrows -->
+        <g stroke="#60a5fa" stroke-width="1.6" fill="none">
+          <line x1="170" y1="150" x2="216" y2="150" marker-end="url(#arw)"/>
+          <line x1="370" y1="150" x2="416" y2="150" marker-end="url(#arw)"/>
+          <line x1="570" y1="150" x2="616" y2="150" marker-end="url(#arw)"/>
+          <!-- feedback loop -->
+          <path d="M680,180 C680,250 95,250 95,182" stroke="#f5a524" stroke-dasharray="5 4" marker-end="url(#arw)"/>
+        </g>
+        <text x="388" y="244" text-anchor="middle" fill="#f5a524" font-size="11">失效模式反哺 → 修正评价标准（闭环）</text>
+      </svg>
+    </div>
+
+    <div class="compare">
+      <div class="c low reveal">
+        <h4>普通用户（拿 AI 当问答工具）</h4>
+        <ul>
+          <li>先给问题，等答案，相信答案</li>
+          <li>让 AI 直接出最终方案，缺验证和边界校验</li>
+          <li>单次对话，没有反馈回路</li>
+          <li>结果好坏全凭运气</li>
+        </ul>
+      </div>
+      <div class="c high reveal">
+        <h4>我的用法（拿 AI 搭验证闭环）</h4>
+        <ul>
+          <li>先定义"怎么判断答案是错的"，再生成</li>
+          <li>AI 负责生成，我负责设计裁判</li>
+          <li>多模型互相拷问，做对抗式思辨</li>
+          <li>我守住目标函数、价值判断、风险底线</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="loop-card reveal" style="margin-top:22px">
+      <h3>落到 HMI 上：给交互方案写一套"裁判"</h3>
+      <p>以座舱状态切换为例，我定义四个评判维度：<b style="color:var(--txt)">认知负荷</b>（切换时用户要扫几屏）、<b style="color:var(--txt)">误触概率</b>（热区大小与相邻控件距离）、<b style="color:var(--txt)">紧急场景容错</b>（驾驶中能否一步完成）、<b style="color:var(--txt)">驾驶员分心风险</b>（对照 SAE 分心分级）。让 AI 批量生成 N 版方案后，自动对照这套标准打分，我只校准裁判、复盘失效案例。这套东西能直接放进作品集，讲"我为什么这样处理约束"，而不是"我生成得多快"。</p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION: first principles -->
+<section class="block" id="principles">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02 · 第一性原理</div>
+      <h2>转型前，我先用 7 个问题拆掉自己</h2>
+      <p>不是"我会什么工具"，而是"这件事的基础构成、真实需求、护城河在哪"。下面是我对自己转型做的第一性原理拆解，点击展开。</p>
+    </div>
+    <div id="principle-acc" class="reveal"></div>
+  </div>
+</section>
+
+<!-- SECTION: risks -->
+<section class="block" id="risks">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03 · 风险清单</div>
+      <h2>转型路上，我给自己列了 20 个坑</h2>
+      <p>这些不是"行业风险"，是我自己容易掉进去的认知陷阱。每条都配了一个可执行的解法，硬指标优先，不靠感觉。这是整个站点里我最想让你看的一节——它比任何作品集都更能说明我怎么思考。</p>
+    </div>
+    <div class="risk-grid" id="risk-grid"></div>
+  </div>
+</section>
+
+<!-- SECTION: models -->
+<section class="block" id="models">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04 · 思维模型</div>
+      <h2>我用来核对决策的 20 个模型</h2>
+      <p>每个模型都标了适用场景。点一个卡片看它怎么落地到 HMI / 求职 / 产品判断。这是我做判断时的"工具箱"，也是网站内容本身的核对标准。</p>
+    </div>
+    <div class="model-grid" id="model-grid"></div>
+    <div class="model-detail" id="model-detail">
+      <div class="dim" style="font-size:14px">← 点一个模型，这里展开它的适用场景与落地方式。</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION: portfolio -->
+<section class="block" id="works">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">05 · 作品集</div>
+      <h2>案例：从游戏到座舱的迁移</h2>
+      <p>每个案例都按"问题导向"命名，而不是"游戏交互设计师的 HMI 尝试"。下面三个是我正在打磨的可投递案例，主动写入了约束条件（硬件限制、跨部门协作、版本迭代）。</p>
+    </div>
+    <div class="works" id="works"></div>
+    <p class="dim" style="font-size:13px;margin-top:18px">注：界面图为公开设计参考，用于说明交互逻辑与视觉意图；具体项目细节在面试中展开。AI 辅助生成的部分已标注"AI 辅助 + 人工决策过程"。</p>
+  </div>
+</section>
+
+<!-- SECTION: cta -->
+<section class="block" id="contact">
+  <div class="wrap">
+    <div class="cta reveal">
+      <div class="eyebrow">联系 / 投递</div>
+      <h2>如果你在做座舱 HMI，聊聊</h2>
+      <p>我目前在成都 / 重庆两边投递，目标先进入汽车相关交互领域。供应商岗、车载外包、游戏公司里的车载项目，我都接受为有效过渡。下面三个是我能直接解决的座舱问题，挑一个聊：</p>
+      <div class="btns">
+        <a class="btn btn-primary" href="mailto:hello@example.com">发邮件给我</a>
+        <a class="btn btn-ghost" href="#works">再看一遍案例</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION: footer -->
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div class="disc">
+        <b style="color:var(--txt-2)">声明</b><br>
+        本站为个人转型记录与作品集，内容基于本人真实经历与方法论整理。界面参考图为公开设计素材，仅用于说明交互逻辑与视觉意图，不代表任何车企产品。AI 辅助生成的部分已标注人工决策过程。最终判断与决策由本人做出。
+      </div>
+      <div>
+        <div class="dim">更新：2026-12-13</div>
+        <div class="dim" style="margin-top:6px">技术：单文件 HTML · 无框架 · 深色座舱主题</div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* SECTION: data — principles */
+const PRINCIPLES=[
+  {q:"哪些是照搬行业惯例？哪些只是历史习惯，不是客观真理？",
+   a:"HMI 圈很多"惯例"其实是历史包袱：比如"仪表必须圆形转速表"——这是燃油车时代继承的，电动车根本不需要转速。我要区分"物理约束"（驾驶员分心、视线离开路面时间）和"习惯约束"（界面长什么样）。前者不可推翻，后者可以重做。"},
+  {q:"这件事的基础构成单元是什么？基础成本多少？哪里存在高额溢价？",
+   a:"座舱交互的基础单元是"状态 + 反馈"：车辆状态变化 → 界面给出反馈。基础成本是信息架构和状态机设计，几乎不花钱。高额溢价在"看起来高级"的视觉包装和动效堆砌——面试官看的是前者，不是后者。"},
+  {q:"需求是谁的？原始问题还存在吗？哪些可以直接删掉？",
+   a:"需求是驾驶员的，不是设计师的。原始问题永远是"驾驶中如何安全、低分心地完成任务"。很多"需求"（比如某个炫酷的 3D 车模）是历史堆出来的，可以直接删掉。删干净再优化，而不是在冗余上提速。"},
+  {q:"如果规模极大，问题还存在吗？从零重做我会怎么做？",
+   a:"如果座舱交互要服务千万辆车，"分心安全"这个核心问题只会更尖锐，不会消失。从零重做，我会先建一套状态机 + 分心分级标准，再往上长界面，而不是先画界面再补逻辑。"},
+  {q:"我的护城河是静态资源，还是迭代与整套交付能力？对手抄我怎么办？",
+   a:"单个界面稿是静态资源，三天就能被抄。真正的护城河是"我能在约束下快速迭代、并交付一整套（逻辑 + 视觉 + 动效 + 说明）"的能力。对手抄得走图，抄不走我处理约束的决策过程。"},
+  {q:"目标只为赚钱还是创造价值？最坏结果是什么？我能接受吗？",
+   a:"短期目标是进体系（哪怕薪资稍低），长期是创造价值（做出真正降低分心的交互）。最坏结果是转型失败、回到游戏——我能接受，因为游戏经验本身没贬值。我不被"30 岁窗口"绑架，用 90 天为单位看进展。"},
+  {q:"优先砍掉哪 30% 冗余？我的驱动力是什么？危机来了我怎么处理？",
+   a:"砍掉的 30%：同时追多个工具、多个项目、多个城市分析。只保留一个主线（HMI 作品集案例）。驱动力是"把游戏交互的硬功夫用在更复杂的约束上"。危机来了，先用最小行动打断焦虑循环（发一个岗位、改一页案例），而不是继续分析。"}
+];
+
+/* SECTION: data — risks (20) */
+const RISKS=[
+  {t:"信息过载型分析瘫痪",d:"每天花 2 小时刷招聘信息，越看越焦虑，不动手。",f:"取消情报任务。只在有具体岗位要投、或要验证某公司时临时搜。那 2 小时改成改作品集或投递。"},
+  {t:"完美主义作品集陷阱",d:"自己打磨到完美才敢发，结果永远发不出。",f:"设硬截止：本周五前必须发出 3 个可投递案例，不管完不完美。先做够用版，再按面试反馈迭代。"},
+  {t:"城市选择的过度优化",d:"反复分析成都和重庆哪个更优，迟迟不投。",f:"本周两边各投 5–8 个岗位，用真实回复率决定重心，不再纸上分析。"},
+  {t:"薪酬锚定过高",d:"只盯理想薪资，投出去没回音。",f:"拆两层：第一层"能进体系的岗位"（哪怕稍低），第二层"理想薪资岗位"。先保证第一层有投递和面试。"},
+  {t:"沉没成本绑定游戏经验",d:"简历开头强调"我从游戏转过来"，把面试官注意力带偏。",f:"开头改写成"我能解决座舱交互的什么问题"。游戏经验只放能直接迁移的部分（交互逻辑、动效、3D 表现）。"},
+  {t:"全有或全无的转型思维",d:"只认"必须进理想 OEM HMI"，其他都不算数。",f:"接受中间态：供应商岗、车载外包、游戏公司的车载项目都算有效过渡。目标改成"先进入汽车相关交互领域"。"},
+  {t:"工具跳跃症",d:"这个月学 Kanzi，下个月学 Unity，哪个都没做透。",f:"本月只选一个工具深挖到能做出完整可展示案例。其他工具进"以后再看"清单，不主动研究。"},
+  {t:"确认偏误",d:"只看到"游戏背景转 HMI 成功"的案例，选择性忽略反例。",f:"每次看招聘，强制记一条"对我不利的信息"（比如明确要求车企经验的岗位）。每周复盘一次反面数据。"},
+  {t:"并行项目精力分散",d:"HMI、AI Agent、品牌资产、个人网站同时开，哪个都做不完。",f:"只保留一个主线：HMI 作品集案例。其他全部暂停或降级到"周末可做"。主线没完成前不新开项目。"},
+  {t:"外部验证依赖",d:"靠"感觉准备好了"来判断能不能投，永远觉得没准备好。",f:"用"投递数量 + 面试反馈"替代"准备程度感觉"。每周固定投递数量作为进度指标，而不是作品集完成度。"},
+  {t:"年龄时间焦虑放大",d:"反复问"是不是已经晚了"，被 30 岁窗口绑架。",f:"改写成"还有 2–3 年可以系统转型"。用 90 天为单位看进展（投递、面试、作品集），不用"晚没晚"衡量。"},
+  {t:"低估量产流程与组织经验",d:"只讲自己会什么工具，不讲怎么在量产里协作。",f:"案例里主动加"约束条件"描述（硬件限制、跨部门协作、版本迭代）。面试时主动问对方流程，而不是只讲工具。"},
+  {t:"机会成本恐惧（FOMO）",d:"看到新工具/新方向就想立刻上手，主线被打断。",f:"新方向出现时先问"这是否比当前主线更优先？"。答案不是"是"就记下来，下周再看，不立刻启动。"},
+  {t:"短期可量化 vs 长期积累错位",d:"只做能快速出结果的内容，忽略长期积累。",f:"每天必须有一个"不可见进度"的动作（写一段交互说明、整理一次面试复盘），而不是只追快出结果的事。"},
+  {t:"自我叙事固化",d:"自我介绍是"游戏交互设计师的 HMI 尝试"，被动、低姿态。",f:"改成问题导向："如何在座舱场景里做状态切换与反馈"。作品集标题同步改。"},
+  {t:"风险规避伪装成准备",d:"用"还在准备"当借口，迟迟不开始投递。",f:"设"准备完成"硬指标：作品集 3 个案例 + 简历更新完毕 = 可以开始投递。达到后立刻开始，不再继续优化。"},
+  {t:"比较对象错位",d:"拿自己和"在车企做了几年的设计师"比，越比越没信心。",f:"对标对象换成"同样从游戏/互联网转 HMI 的人"。看他们的路径和作品集结构，而不是最终职位。"},
+  {t:"AI 能力高估",d:"作品集里 AI 生成的部分，讲"为什么生成得快"，暴露短板。",f:"AI 部分必须标注"AI 辅助 + 人工决策过程"。面试讲"为什么这样处理约束"，而不是"为什么生成得快"。"},
+  {t:"目标漂移",d:"做着做着又想去搞 AI Agent、品牌资产，主线模糊。",f:"当前唯一优先级写一句话贴在显眼处："本月目标是完成并投递 3 个 HMI 案例"。其他想法先记下来，不改变当前优先级。"},
+  {t:"负面自我对话闭环",d:""还没准备好"的念头反复出现，形成焦虑循环。",f:"出现这种念头时，立刻转成一个最小行动（发一个岗位、改一页案例、联系一个人）。用行动打断循环，而不是继续分析。"}
+];
+
+/* SECTION: data — models (20) */
+const MODELS=[
+  {n:"第一性原理",c:"破局",d:"剥离经验、惯例、类比，拆到不可推翻的基础事实，从头推导。",a:"判断 HMI 方案真假：哪些是物理约束，哪些是历史习惯。"},
+  {n:"系统思维",c:"复杂系统",d:"不只看单点，看要素、关系、反馈回路、延迟效应。",a:"座舱是一个系统：状态机 + 反馈 + 多屏协同，改一处看全局。"},
+  {n:"概率思维",c:"决策",d:"没有绝对对错，估算胜率、期望值、风险分布，接受随机性。",a:"求职是概率游戏：投递量 × 回复率，不赌单个 offer。"},
+  {n:"复利思维",c:"积累",d:"区分一次性收益和滚雪球收益，让行动自我强化。",a:"作品集案例是复利资产，每投一次面试反馈都在增值。"},
+  {n:"逆向思维",c:"避坑",d:"先想怎么搞砸这件事，避开失败条件，再正向推进。",a:"面试前先想"面试官最可能质疑我哪一点"，提前准备。"},
+  {n:"二阶思维",c:"连锁",d:"不只看"做了会得到什么"，还要看第二、三层结果。",a:"加一个炫酷动效 → 分心风险上升 → 安全合规不过，二阶代价。"},
+  {n:"机会成本",c:"取舍",d:"选 A 就放弃 B、C 的价值，成本不只是花钱。",a:"本月学 Unity 的机会成本，是少做 2 个 HMI 案例。"},
+  {n:"边际思维",c:"迭代",d:"看"再多投入一份"的增量收益，而不是整体平均。",a:"作品集第 4 个案例的边际收益低于第 1 个，该转投递了。"},
+  {n:"均值回归",c:"波动",d:"极端表现长期倾向回到正常基准线。",a:"一次面试超常发挥不代表能力，用多次反馈取均值。"},
+  {n:"帕累托法则 80/20",c:"杠杆",d:"少量原因带来大部分结果，集中精力在高杠杆点。",a:"80% 的"无 AI 味"来自 20% 的关键决策：标题立场、配色克制、个人叙事。"},
+  {n:"奥卡姆剃刀",c:"简化",d:"同等解释力下，最简单的假说优先，不加多余假设。",a:"排查交互 bug，先查状态机，别一上来怀疑渲染引擎。"},
+  {n:"证实偏差",c:"自检",d:"人天然找证据证明自己对，要主动找反证对冲。",a:"复盘时强制记一条"对我不利的信息"，对冲确认偏误。"},
+  {n:"认知偏误清单",c:"元偏误",d:"锚定、损失厌恶、禀赋效应等一整套，用来自检判断。",a:"定价、交互设计、付费卡点设计时，逐项过一遍偏误清单。"},
+  {n:"峰终定律",c:"体验",d:"记忆由最高点感受 + 结束感受决定。",a:"作品集的"峰值"放最强案例，"终值"放在 CTA，决定面试官印象。"},
+  {n:"福格行为模型 B=MAT",c:"行为",d:"行为发生需要动机 × 能力 × 触发同时到位。",a:"设计 CTA：降低能力门槛（一键投递）、给触发（明确下一步）。"},
+  {n:"心智模型 / 地图≠疆域",c:"认知",d:"脑里的理解只是模型，不等于真实世界。",a:"我对座舱的理解是"地图"，要用车企真实 JD 和流程校准"疆域"。"},
+  {n:"能力圈",c:"边界",d:"清楚自己懂什么、不懂什么，只在圈内做高信心决策。",a:"圈内：交互逻辑、动效、3D 表现。圈外：量产流程、车规标准，先学再承诺。"},
+  {n:"囚徒困境",c:"博弈",d:"个体理性可能带来集体更差结果，思考合作与背叛激励。",a:"和同行竞争作品集，但行业整体更看重"能不能协作"，别陷入内卷。"},
+  {n:"代理问题",c:"利益",d:"代理人和委托人目标不一致，会产生利益错位。",a:"外包供应商（代理）和车企（委托）目标不同，理解错位才能设计好协作。"},
+  {n:"反脆弱",c:"结构",d:"分脆弱、强韧、反脆弱三类，主动构造波动中变强的结构。",a:"转型路径设计成反脆弱：每个中间态（供应商/外包）都在积累，不是一次性赌注。"}
+];
+
+/* SECTION: data — works (3) */
+const WORKS=[
+  {img:"https://agent.qianwen.com/service/37b293f4-9c45-41/9dd7478b8365495a107321fe17697531",
+   t:"驾驶状态切换：仪表到中控的信息接力",
+   p:"车辆从 D 档切到 P 档、从手动切到辅助驾驶时，仪表和中控的信息如何接力、谁主谁次、切换时用户视线怎么走。我建了一套状态机，定义每个状态的"主信息层 / 次信息层 / 可忽略层"。",
+   tags:["状态机","信息分层","分心控制"],
+   note:"约束：驾驶中视线离开路面 < 2 秒；切换动画时长 ≤ 300ms。"},
+  {img:"https://agent.qianwen.com/service/37b293f4-9c45-41/a6e336bf9bc5d62739f65efd0c53b506",
+   t:"紧急场景容错：一步完成的高危操作",
+   p:"胎压报警、电池温度过高这类紧急状态，用户必须在驾驶中一步完成响应。我重排了热区、放大触控目标、把"确认"从二级提到一级，并对照 SAE 分心分级做了容错设计。",
+   tags:["紧急反馈","热区","SAE 分心分级"],
+   note:"约束：单步完成、热区 ≥ 44pt、误触概率 < 5%。"},
+  {img:"https://agent.qianwen.com/service/37b293f4-9c45-41/84c451646844e263f98a17d5c1c06395",
+   t:"多屏协同：中控 / 仪表 / HUD 的动效一致性",
+   p:"三块屏同时响应一个事件（比如导航偏航）时，动效如何保持节奏一致、信息不重复、视线引导不冲突。我从游戏里练的多对象动效同步迁移过来，定义了一套"主屏主导、副屏跟随"的动效规则。",
+   tags:["多屏协同","动效一致性","视线引导"],
+   note:"约束：三屏动效延迟差 < 50ms；信息不重复呈现。"}
+];
+
+/* SECTION: render — principles accordion */
+(function(){
+  const box=document.getElementById('principle-acc');
+  PRINCIPLES.forEach((it,i)=>{
+    const acc=document.createElement('div');acc.className='acc';
+    const head=document.createElement('div');head.className='acc-head';
+    const idx=document.createElement('span');idx.className='acc-idx';idx.textContent=String(i+1).padStart(2,'0');
+    const q=document.createElement('span');q.className='acc-q';q.textContent=it.q;
+    const arrow=document.createElement('span');arrow.className='acc-arrow';arrow.textContent='›';
+    head.append(idx,q,arrow);
+    const body=document.createElement('div');body.className='acc-body';
+    const inner=document.createElement('div');inner.className='acc-body-inner';
+    inner.innerHTML='<span class="ans">'+it.a+'</span>';
+    body.appendChild(inner);
+    acc.append(head,body);
+    head.addEventListener('click',()=>acc.classList.toggle('open'));
+    box.appendChild(acc);
+  });
+})();
+
+/* SECTION: render — risks */
+(function(){
+  const grid=document.getElementById('risk-grid');
+  RISKS.forEach((it,i)=>{
+    const el=document.createElement('div');el.className='risk reveal';
+    const top=document.createElement('div');top.className='risk-top';
+    const no=document.createElement('span');no.className='risk-no';no.textContent=String(i+1).padStart(2,'0');
+    const h=document.createElement('h4');h.textContent=it.t;
+    top.append(no,h);
+    const p=document.createElement('p');p.textContent=it.d;
+    const fix=document.createElement('div');fix.className='fix';
+    fix.innerHTML='<b>解法</b> · '+it.f;
+    el.append(top,p,fix);
+    grid.appendChild(el);
+  });
+})();
+
+/* SECTION: render — models */
+(function(){
+  const grid=document.getElementById('model-grid');
+  const detail=document.getElementById('model-detail');
+  MODELS.forEach((it,i)=>{
+    const el=document.createElement('div');el.className='model reveal';el.dataset.i=i;
+    el.innerHTML='<h4>'+it.n+'<span class="cat">'+it.c+'</span></h4><p>'+it.d+'</p>';
+    el.addEventListener('click',()=>{
+      grid.querySelectorAll('.model').forEach(m=>m.classList.remove('active'));
+      el.classList.add('active');
+      detail.innerHTML='<h3>'+it.n+' <span class="tag blue" style="vertical-align:middle">'+it.c+'</span></h3><p style="color:var(--txt-2);margin:8px 0 0;font-size:14.5px">'+it.d+'</p><p class="md-apply"><b>落地</b> · '+it.a+'</p>';
+    });
+    grid.appendChild(el);
+  });
+})();
+
+/* SECTION: render — works */
+(function(){
+  const box=document.getElementById('works');
+  WORKS.forEach(w=>{
+    const el=document.createElement('div');el.className='work reveal';
+    const fig=document.createElement('div');fig.className='work-fig';
+    const img=document.createElement('img');img.dataset.image=w.img;img.alt=w.t;img.loading='lazy';
+    fig.appendChild(img);
+    const body=document.createElement('div');body.className='work-body';
+    const h=document.createElement('h4');h.textContent=w.t;
+    const p=document.createElement('p');p.textContent=w.p;
+    const tags=document.createElement('div');tags.className='work-tags';
+    w.tags.forEach(t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;tags.appendChild(s);});
+    const note=document.createElement('div');note.className='note';note.textContent=w.note;
+    body.append(h,p,tags,note);
+    el.append(fig,body);
+    box.appendChild(el);
+  });
+})();
+
+/* SECTION: runtime — image src injection + reveal */
+(function(){
+  document.querySelectorAll('img[data-image]').forEach(img=>{
+    img.src=img.dataset.image;
+    img.addEventListener('error',()=>{img.style.display='none';});
+  });
+  const io=new IntersectionObserver((es)=>{
+    es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});
+  },{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+})();
+</script>
+</body>
+</html>
